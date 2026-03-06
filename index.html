@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Memory Matching Game</title>
+    <script src="https://code.jquery.com/jquery-4.0.0.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: lightsalmon;
+            font-family: 'Trebuchet MS', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 30px 20px;
+        }
+
+        #gameHeader {
+            text-align: center;
+            margin-bottom: 18px;
+            background: #fff;
+            padding: 14px 30px;
+            border-radius: 16px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+
+        #gameHeader h1 {
+            font-size: 32px;
+            color: #ff6b35;
+            margin-bottom: 6px;
+            letter-spacing: 2px;
+        }
+
+        #gameHeader p {
+            display: inline-block;
+            margin: 4px 16px;
+            font-size: 16px;
+            color: #555;
+        }
+
+        #moves, #timer {
+            color: #ff6b35;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        #controls {
+            margin-bottom: 18px;
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        #difficulty {
+            padding: 9px 16px;
+            border: 2px solid #ff6b35;
+            background: #fff;
+            color: #ff6b35;
+            font-family: 'Trebuchet MS', sans-serif;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 8px;
+            outline: none;
+        }
+
+        #restartBtn {
+            padding: 9px 22px;
+            border: 2px solid #ff6b35;
+            background: #ff6b35;
+            color: #fff;
+            font-family: 'Trebuchet MS', sans-serif;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+
+        #restartBtn:hover {
+            background: #e55a25;
+        }
+
+        #gameBoard {
+            width: 400px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        [id^="card-"] {
+            width: 80px;
+            height: 80px;
+            margin: 6px;
+            background-color: #ffcc02;
+            border: 3px solid #f0b800;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 36px;
+            color: transparent;
+            cursor: pointer;
+            border-radius: 12px;
+            user-select: none;
+            transition: transform 0.15s, box-shadow 0.15s, background-color 0.2s, border-color 0.2s, color 0.2s;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.12);
+        }
+
+        [id^="card-"]:hover {
+            transform: scale(1.08);
+            box-shadow: 0 6px 14px rgba(0,0,0,0.18);
+        }
+
+        [id^="card-"].is-open {
+            background-color: #e8f4ff;
+            border-color: #4a90d9;
+            color: #333;
+        }
+
+        [id^="card-"].is-paired {
+            background-color: #d4f5d4;
+            border-color: #4caf50;
+            color: #4caf50;
+            cursor: default;
+        }
+
+        [id^="card-"].is-paired:hover {
+            transform: none;
+        }
+
+        @keyframes wobble {
+            0%   { transform: translateX(0); }
+            25%  { transform: translateX(-6px); }
+            50%  { transform: translateX(6px); }
+            75%  { transform: translateX(-4px); }
+            100% { transform: translateX(0); }
+        }
+
+        [id^="card-"].is-wrong {
+            animation: wobble 0.4s ease;
+            background-color: #ffe0e0;
+            border-color: #e05c5c;
+        }
+
+        #winMessage {
+            display: none;
+            margin-top: 28px;
+            text-align: center;
+            padding: 28px 44px;
+            border: 3px solid #4caf50;
+            border-radius: 16px;
+            background: #fff;
+            box-shadow: 0 6px 20px rgba(76,175,80,0.25);
+            animation: popIn 0.4s ease;
+        }
+
+        @keyframes popIn {
+            from { transform: scale(0.7); opacity: 0; }
+            to   { transform: scale(1);   opacity: 1; }
+        }
+
+        #winMessage h2 {
+            font-size: 28px;
+            color: #4caf50;
+        }
+
+        #winStats {
+            color: #777;
+            margin-top: 8px;
+            font-size: 15px;
+            display: block;
+        }
+
+        #playAgainBtn {
+            margin-top: 16px;
+            padding: 10px 26px;
+            border: 2px solid #4caf50;
+            background: #4caf50;
+            color: #fff;
+            font-family: 'Trebuchet MS', sans-serif;
+            font-size: 14px;
+            cursor: pointer;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+
+        #playAgainBtn:hover {
+            background: #3d9140;
+        }
+    </style>
+</head>
+<body>
+
+<div id="gameHeader">
+    <h1>🃏 Memory Match</h1>
+    <p>Moves: <span id="moves">0</span></p>
+    <p>Time: <span id="timer">0</span> sec</p>
+</div>
+
+<div id="controls">
+    <select id="difficulty">
+        <option value="easy">Easy (8 pairs)</option>
+        <option value="medium" selected>Medium (10 pairs)</option>
+        <option value="hard">Hard (12 pairs)</option>
+    </select>
+    <button id="restartBtn">🔄 Restart</button>
+</div>
+
+<div id="gameBoard" style="width:400px; display:flex; flex-wrap:wrap;"></div>
+
+<div id="winMessage" style="display:none;">
+    <h2>You Win! 🎉</h2>
+    <span id="winStats"></span>
+    <br>
+    <button id="playAgainBtn">Play Again</button>
+</div>
+
+<script>
+$(document).ready(function () {
+
+    var emojiPool = ["🍎","🍊","🍋","🍇","🍓","🍉","🍌","🍒","🥝","🍑","🥭","🍍"];
+
+    var cardA = null;    
+    var cardB = null;       
+    var inputLocked = false;
+    var moveCount = 0;
+    var pairsFound = 0;
+    var pairGoal = 10;
+    var clockTick = null;
+    var elapsed = 0;
+    var clockRunning = false;
+
+    var soundEngine = null;
+
+    function getSoundEngine() {
+        if (!soundEngine) {
+            soundEngine = new (window.AudioContext || window.webkitAudioContext)();
+        }
+        return soundEngine;
+    }
+
+    function chimeSuccess() {
+        try {
+            var ctx = getSoundEngine();
+            var osc = ctx.createOscillator();
+            var vol = ctx.createGain();
+            osc.connect(vol);
+            vol.connect(ctx.destination);
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(520, ctx.currentTime);
+            osc.frequency.setValueAtTime(660, ctx.currentTime + 0.1);
+            osc.frequency.setValueAtTime(800, ctx.currentTime + 0.2);
+            vol.gain.setValueAtTime(0.3, ctx.currentTime);
+            vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.5);
+        } catch(err) {}
+    }
+
+    function buzzFail() {
+        try {
+            var ctx = getSoundEngine();
+            var osc = ctx.createOscillator();
+            var vol = ctx.createGain();
+            osc.connect(vol);
+            vol.connect(ctx.destination);
+            osc.type = "sawtooth";
+            osc.frequency.setValueAtTime(250, ctx.currentTime);
+            osc.frequency.setValueAtTime(180, ctx.currentTime + 0.15);
+            vol.gain.setValueAtTime(0.2, ctx.currentTime);
+            vol.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+            osc.start(ctx.currentTime);
+            osc.stop(ctx.currentTime + 0.35);
+        } catch(err) {}
+    }
+
+    function randomizeArray(arr) {
+        var n = arr.length;
+        while (n > 1) {
+            n--;
+            var pick = Math.floor(Math.random() * (n + 1));
+            var hold = arr[n];
+            arr[n] = arr[pick];
+            arr[pick] = hold;
+        }
+        return arr;
+    }
+
+    function beginClock() {
+        clockTick = setInterval(function () {
+            elapsed++;
+            $("#timer").text(elapsed);
+        }, 1000);
+    }
+
+    function pauseClock() {
+        clearInterval(clockTick);
+    }
+
+    function wipeClock() {
+        pauseClock();
+        elapsed = 0;
+        clockRunning = false;
+        $("#timer").text("0");
+    }
+
+    function renderBoard() {
+        var level = $("#difficulty").val();
+        if (level === "easy")   pairGoal = 8;
+        if (level === "medium") pairGoal = 10;
+        if (level === "hard")   pairGoal = 12;
+
+        var faceSet = emojiPool.slice(0, pairGoal);
+        var deck = faceSet.concat(faceSet);
+        randomizeArray(deck);
+
+        $("#gameBoard").empty();
+
+        $.each(deck, function (idx, face) {
+            var tileId = "card-" + idx;
+
+            var tile = $("<div>")
+                .attr("id", tileId)
+                .attr("data-face", face)
+                .text(face)
+                .hide();
+
+            $("#gameBoard").append(tile);
+
+            $("#" + tileId).fadeIn(250 + idx * 25);
+
+            $("#" + tileId).on("click", function () {
+                handleTileClick($(this));
+            });
+        });
+    }
+
+    function handleTileClick(tile) {
+        if (inputLocked) return;
+        if (tile.attr("data-open") === "true") return;
+        if (tile.attr("data-done") === "true") return;
+
+        if (!clockRunning) {
+            clockRunning = true;
+            beginClock();
+        }
+
+        var tId = tile.attr("id");
+
+        $("#" + tId).css({
+            "background-color": "#e8f4ff",
+            "border-color": "#4a90d9",
+            "color": "#333"
+        }).attr("data-open", "true");
+
+        if (cardA === null) {
+            cardA = tile;
+        } else {
+            cardB = tile;
+            inputLocked = true;
+            moveCount++;
+            $("#moves").text(moveCount);
+            evaluatePair();
+        }
+    }
+
+    function evaluatePair() {
+        var faceA = cardA.attr("data-face");
+        var faceB = cardB.attr("data-face");
+        var idA   = cardA.attr("id");
+        var idB   = cardB.attr("id");
+
+        if (faceA === faceB) {
+            var pairStyle = {
+                "background-color": "#d4f5d4",
+                "border-color": "#4caf50",
+                "color": "#4caf50",
+                "cursor": "default"
+            };
+            $("#" + idA).css(pairStyle).attr("data-done", "true").attr("data-open", "false");
+            $("#" + idB).css(pairStyle).attr("data-done", "true").attr("data-open", "false");
+
+            chimeSuccess();
+            pairsFound++;
+            clearSelection();
+
+            if (pairsFound === pairGoal) {
+                pauseClock();
+                displayWinScreen();
+            }
+
+        } else {
+            $("#" + idA).css({ "background-color": "#ffe0e0", "border-color": "#e05c5c" });
+            $("#" + idB).css({ "background-color": "#ffe0e0", "border-color": "#e05c5c" });
+
+            buzzFail();
+
+            setTimeout(function () {
+                var hiddenStyle = {
+                    "background-color": "#ffcc02",
+                    "border-color": "#f0b800",
+                    "color": "transparent"
+                };
+                $("#" + idA).css(hiddenStyle).attr("data-open", "false");
+                $("#" + idB).css(hiddenStyle).attr("data-open", "false");
+                clearSelection();
+            }, 1000);
+        }
+    }
+
+    function clearSelection() {
+        cardA = null;
+        cardB = null;
+        inputLocked = false;
+    }
+
+    function displayWinScreen() {
+        var summary = "You finished in " + moveCount + " moves and " + elapsed + " seconds!";
+        $("#winStats").text(summary);
+        $("#winMessage").hide().fadeIn(500);
+    }
+
+    function resetGame() {
+        moveCount = 0;
+        pairsFound = 0;
+        inputLocked = false;
+        cardA = null;
+        cardB = null;
+        wipeClock();
+        $("#moves").text("0");
+        $("#winMessage").hide();
+        renderBoard();
+    }
+
+    $("#restartBtn").on("click", function () {
+        resetGame();
+    });
+
+    $("#playAgainBtn").on("click", function () {
+        resetGame();
+    });
+
+    $("#difficulty").on("change", function () {
+        resetGame();
+    });
+
+    resetGame();
+
+});
+</script>
+
+</body>
+</html>
